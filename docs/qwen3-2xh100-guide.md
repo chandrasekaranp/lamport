@@ -34,22 +34,22 @@ uv run lamport plan \
   -o qwen3-2xh100.json
 ```
 
-Output (v0.3.1):
+Output:
 
 ```text
-public calibration for h100x8-nvlink (vllm): TPOT median error 5% on held-out benchmark runs, 9% on a held-out model, 10% against NVIDIA NIM (never fitted); fitted to published results, not your deployment
-  TTFT: prefill left at the model's default (a fitted value didn't beat it on held-out data)
+public calibration for h100x8-nvlink (vllm): TPOT median error 4% on held-out benchmark runs, 21% on a held-out model, 10% against NVIDIA NIM (never fitted); fitted to published results, not your deployment
+  TTFT: not calibrated (the prefill fitted to TTFT didn't beat the default on held-out TTFT; it is kept because the decode fit was made with it)
 split: tp=2 dp=1 pp=1 ep=False groups=1
-predicted: 16.689 ms/token, 3835 tok/s, 1.01x its split's lower bound (calibrated model, 2ffb944a7bf4)
-stage 0 time: memory 74%, sync 15%, overhead 1%, head 1%, host 9%; layers limited by read:hbm 48
-unloaded TTFT (1357-token prompt): 0.017 s; goodput at target 3835 tok/s; $0.362 per million tokens
+predicted: 16.091 ms/token, 3977 tok/s, 1.01x its split's lower bound (calibrated model, 6e8ded643e56)
+stage 0 time: memory 73%, sync 14%, overhead 1%, head 1%, host 11%; layers limited by read:hbm 48
+unloaded TTFT (1357-token prompt): 0.016 s; goodput at target 3977 tok/s; $0.349 per million tokens
 memory per device (hbm, stage 0): weights 28.45, room for KV 38.61 of 67.06 GiB
-under load (simulated, Poisson): keeps up to 20.80 req/s (decode alone: 23.77); at 80% of that, TTFT p50 28 ms, p99 65 ms, TPOT 16.1 ms
-streaming from pcie at 20.00 ms/token: 908.2 MB/step overlapped, 165.6 MB/step serial
+under load (simulated, Poisson): keeps up to 20.80 req/s (decode alone: 24.66); at 80% of that, TTFT p50 28 ms, p99 80 ms, TPOT 15.8 ms
+streaming from pcie at 20.00 ms/token: 899.0 MB/step overlapped, 195.4 MB/step serial
 search: 5 splits, 3 placed, 2 pruned
 ties (within the 10% paired-error band, count as no difference):
   tp=1 dp=2 pp=1 ep=True groups=1: 1.039x
-  tp=2 dp=1 pp=1 ep=True groups=1: 1.083x
+  tp=2 dp=1 pp=1 ep=True groups=1: 1.080x
 wrote qwen3-2xh100.json
 vllm (realisable; verified against vLLM v0.34.0 (62d4bc3c)), 1 x 2 devices:
   vllm serve models/qwen3-30b-a3b --tensor-parallel-size 2 --max-num-seqs 64 --max-model-len 32768 --dtype bfloat16 --kv-cache-dtype bfloat16
@@ -67,8 +67,8 @@ This writes two files:
 At concurrency 64, almost every one of Qwen3-30B-A3B's 128 routed experts is touched on each decode step (`1 − (1 − 8/128)^64 ≈ 98%`). Sharding the 56.9 GiB BF16 weights across both GPUs puts 28.45 GiB of weights on each H100 and leaves 38.61 GiB of HBM per GPU for KV cache (out of 67.06 GiB usable after Lamport's scratch and framework reserve). All 48 layers are limited by HBM read bandwidth (`read:hbm 48`).
 
 Two other splits sit within the 10% paired-error band:
-- `tp=1 dp=2 pp=1 ep=True` (`1.039×` slower, ~17.4 ms/token): attention runs replicated with data parallelism (32 sequences per rank), while experts are sharded across the 2 GPUs with expert parallelism.
-- `tp=2 dp=1 pp=1 ep=True` (`1.083×` slower, ~18.1 ms/token): tensor-parallel attention plus expert-parallel routing.
+- `tp=1 dp=2 pp=1 ep=True` (`1.039×` slower, ~16.7 ms/token): attention runs replicated with data parallelism (32 sequences per rank), while experts are sharded across the 2 GPUs with expert parallelism.
+- `tp=2 dp=1 pp=1 ep=True` (`1.080×` slower, ~17.4 ms/token): tensor-parallel attention plus expert-parallel routing.
 
 Lamport lists them as **ties** rather than claiming TP=2 beats them. Across 1,255 measured GPU pairs in [the public calibration evaluation](design/public-calibration.md#ranking-and-choices), pairs predicted within 10% were ordered correctly only 67% of the time (against 98.7% when predicted more than 10% apart). If you care about the last few percent between `tp=2` and `tp=1 dp=2 ep=True`, measure both on your GPUs ([section 5](#comparing-a-tied-split)).
 
@@ -88,7 +88,7 @@ Running the exact same command without `--calibration public`, and with `--weigh
 | Configuration | Split | TPOT | Throughput | Stage 0 time (mem / sync / host) | Unloaded TTFT | Weights / KV room per GPU | $/Mtok (at $2.50/GPU-hr) |
 |---|---|---|---|---|---|---|---|
 | BF16, uncalibrated | `tp=2 dp=1` | 11.497 ms | 5,567 tok/s | 88% / 2% / 7% | 12 ms | 28.45 / 38.61 GiB | $0.249 |
-| **BF16, `--calibration public`** | **`tp=2 dp=1`** | **16.689 ms** | **3,835 tok/s** | **74% / 15% / 9%** | **17 ms** | **28.45 / 38.61 GiB** | **$0.362** |
+| **BF16, `--calibration public`** | **`tp=2 dp=1`** | **16.091 ms** | **3,977 tok/s** | **73% / 14% / 11%** | **16 ms** | **28.45 / 38.61 GiB** | **$0.349** |
 | FP8, `--calibration public` (`--weights fp8 --kv fp8`) | `tp=2 dp=1` | 10.485 ms | 6,104 tok/s | 59% / 24% / 14% | 11 ms | 14.22 / 52.83 GiB | $0.228 |
 
 Without calibration, Lamport is 31% too fast on TPOT (11.5 ms vs 16.7 ms) because nominal HBM bandwidth is assumed, NVLink all-reduce latency is 12× too low (sync is 2% instead of 15%), and host overhead is under-counted. Switching weights and KV cache to FP8 halves the HBM weight read (14.22 GiB/GPU), cuts predicted TPOT to 10.485 ms, and raises simulated Poisson capacity from 20.76 req/s to 33.11 req/s (`tp=1 dp=2 ep=True` stays a tie at `1.034×`).
@@ -196,7 +196,7 @@ p99 TTFT                 ...         ...      ...    [..., ...]     ...
 
 - **Verdict:** a metric is called `better` or `worse` only when its 95% confidence interval excludes `1.000`. Otherwise it prints `no significant difference` (for this BF16 plan, baseline and plan share `tp=2`, so the default A/B tests the effect of `--max-num-seqs 64` against vLLM's default batch cap).
 - **Warnings:** lines prefixed with `!` flag failed requests or requests that ended shorter than their requested output length (`ended_short`, which happens if an engine ignores `min_tokens`/`ignore_eos` and makes throughput non-comparable). Do not trust a run that reports warnings.
-- **Checking prediction accuracy against your run:** inspect `plan.summary.tpot_s.mean` and `plan.summary.output_tok_s` in `ab-qwen3-2xh100.json` against Lamport's calibrated prediction (16.689 ms TPOT, 3,835 tok/s). Note that `lamport bench ab` replays mixed prefill and decode at concurrency 64, whereas the planner's `predicted` TPOT is the steady-state decode step (and `under load` simulates Poisson arrivals). If your measured mean TPOT is far outside the ±9–19% held-out-model band, run `lamport calibrate kit machines/h100x8-nvlink.yaml` and `lamport calibrate fit` on your host.
+- **Checking prediction accuracy against your run:** inspect `plan.summary.tpot_s.mean` and `plan.summary.output_tok_s` in `ab-qwen3-2xh100.json` against Lamport's calibrated prediction (16.091 ms TPOT, 3,977 tok/s). Note that `lamport bench ab` replays mixed prefill and decode at concurrency 64, whereas the planner's `predicted` TPOT is the steady-state decode step (and `under load` simulates Poisson arrivals). If your measured mean TPOT is far outside the ±21–46% held-out-model band, run `lamport calibrate kit machines/h100x8-nvlink.yaml` and `lamport calibrate fit` on your host.
 
 ### Comparing a tied split
 
