@@ -326,7 +326,7 @@ def test_describe_reports_ttft() -> None:
             doc = json.loads(_core.load_calibration(str(r.path))[0])
             assert "prefill" in doc["efficiency"]
         else:
-            assert "TTFT: prefill left at the model's default" in text
+            assert "TTFT: not calibrated" in text
 
 
 def test_qwen3_2xh100_guide_commands(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:

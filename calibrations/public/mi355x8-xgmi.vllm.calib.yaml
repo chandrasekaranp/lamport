@@ -3,28 +3,35 @@
 {
   "schema": "calib-v1",
   "machine": "mi355x8-xgmi",
-  "data_sha256": "406cd0117a7c1d5229baa8185d3fa7403651fbd3e61ef26929ec4ee2e0d1fe87",
-  "environment": "public calibration: vllm (vllm/vllm-openai-rocm:v0.17.0, vllm/vllm-openai-rocm:v0.22.0); 151 points from 5 sources",
+  "data_sha256": "5aefe9f7bfcc6babb0338f1ae0d706a40b8b49bb0ed4e73d142ed894ef4f441c",
+  "environment": "public calibration: vllm (vllm/vllm-openai-rocm:v0.17.0, vllm/vllm-openai-rocm:v0.22.0); 245 points from 5 sources",
   "tier_read_bytes_per_s": {
     "hbm": {
-      "value": 5012724341913.6875,
-      "lo": 4061955438306.0186,
-      "hi": 6186036678554.268,
+      "value": 6778106090624.405,
+      "lo": 5009697243647.539,
+      "hi": 8000000000000.0,
       "n": 151
     }
   },
-  "efficiency": {},
+  "efficiency": {
+    "prefill": {
+      "value": 0.18484030591172743,
+      "lo": 0.13543683019783567,
+      "hi": 0.25226475427425465,
+      "n": 94
+    }
+  },
   "overhead_layer_s": {
-    "value": 6.182984290674226e-05,
-    "lo": 3.6119469405822064e-05,
-    "hi": 0.00010584124121314503,
+    "value": 7.978131854189876e-05,
+    "lo": 5.69046034048941e-05,
+    "hi": 0.00011185490114032656,
     "n": 151
   },
   "alpha_s": {
     "xgmi": {
-      "value": 8.133326526218681e-06,
-      "lo": 2.642523565229555e-06,
-      "hi": 2.5033267915756863e-05,
+      "value": 1.8195659247358996e-06,
+      "lo": 6.410899689778657e-08,
+      "hi": 5.1643611890210673e-05,
       "n": 151
     }
   },
